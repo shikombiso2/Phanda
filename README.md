@@ -1,113 +1,69 @@
-# Phanda Backend
+# 🐼 Panda – Empowering People Through Skills and Employment
 
-FastAPI backend for Phanda, following `phanda-codex-prompt.md` and `phanda-backend-architecture.md`.
+### Turning existing potential into employment opportunities.
 
-## What is included
+## 🌍 About the Project
 
-- Email/password auth (Argon2id hashing) plus server-verified Google Sign-In, linked by email so one person never gets two accounts
-- Short-lived access JWTs with revocable, rotating refresh tokens; reuse of a rotated token revokes the whole session family
-- Redis-backed rate limiting on register/login/Google/refresh
-- Structured JSON logging to stdout; `/health` (liveness) and `/ready` (Postgres/Redis/storage readiness)
-- Production boots refuse to start with an unchanged `JWT_SECRET`
-- Immutable CV versions with asynchronous PDF/DOCX/TXT extraction
-- Normalized listings schema with Adzuna ingestion first
-- Cold-start-capable, explainable job matching: a hand-calibrated probabilistic combination of skill/experience/job-type/location/industry/salary compatibility factors (see `docs/RECOMMENDATIONS.md`)
-- Limit/offset pagination on every list endpoint (listings, matches, applications, saved opportunities)
-- Gemini-backed, provider-neutral structured CV tailoring with deterministic validation and PDF rendering
-- Separate tailoring and application flows; email applications use real PDF attachments
-- Skill-gap flagging and gated roadmap resources
-- Reservation-based tailoring allowance so failed generation does not consume a request
-- Single `/webhooks/revenuecat` webhook for entitlements and wallet updates
-- Celery beat task for scheduled Adzuna ingestion
+**Panda** is an employment-support platform designed to help address unemployment by focusing on an individual's existing skills, qualifications, experience and resources.
 
-## Local setup
+Rather than treating every job seeker the same, Panda aims to understand what each person already has to offer and identify opportunities for growth. It is designed to guide users towards acquiring relevant skills, improving their CVs and becoming better prepared for employment opportunities.
 
-1. Install Python 3.12+.
-2. Create a virtual environment and install dependencies:
+The central idea is simple: **help people recognise their potential, develop the skills they need and present themselves more effectively to employers.**
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-```
+## 💡 The Problem
 
-3. Start Postgres and Redis (infrastructure only -- the API itself runs from your venv with `--reload` in step 6):
+Unemployment is a significant challenge, particularly for individuals who may have the potential to work but lack access to the right guidance, skills development opportunities or resources to compete in the job market.
 
-```powershell
-docker compose up -d postgres redis
-```
+Some job seekers struggle to:
+- Identify the skills they already possess.
+- Understand which additional skills are required for their desired careers.
+- Find relevant opportunities to develop those skills.
+- Create CVs that effectively communicate their abilities.
+- Understand how to become better candidates for available jobs.
 
-4. Copy environment defaults and fill provider keys as needed:
+## 🚀 The Proposed Solution
 
-```powershell
-Copy-Item .env.example .env
-```
+Panda aims to provide a more personalised approach to employment preparation by considering each user's starting point.
 
-5. Apply the database schema (this project uses Alembic; do not rely on API startup to create tables):
+The platform is designed around the following ideas:
 
-```powershell
-alembic upgrade head
-```
+1. **Understand the Individual:** Consider a user's existing qualifications, skills, experience and resources.
+2. **Identify Skills Gaps:** Help users recognise the additional skills they may need for their desired career paths.
+3. **Support Skills Development:** Guide users towards relevant learning resources and opportunities to improve their capabilities.
+4. **Improve CVs:** Help users tailor their CVs to better communicate their skills and align with specific job requirements.
+5. **Improve Employability:** Help users become better prepared and more competitive when applying for employment opportunities.
 
-6. Run the API:
+## 🎯 Project Objectives
 
-```powershell
-uvicorn main:app --reload
-```
+- Contribute towards addressing unemployment through technology.
+- Make career and skills development more accessible.
+- Provide guidance based on individual capabilities and circumstances.
+- Help job seekers identify and address skills gaps.
+- Support the creation of relevant, well-structured and tailored CVs.
+- Encourage continuous learning and professional development.
 
-The API exposes OpenAPI docs at `http://127.0.0.1:8000/docs`.
+## 👥 Target Users
 
-Seed a local dev user and two sample listings:
+- **Job seekers:** Individuals looking to enter the job market or improve their employment prospects.
+- **Students and graduates:** People preparing for their first employment opportunities.
+- **Career changers:** Individuals looking to transition into different fields and develop new skills.
 
-```powershell
-python -m scripts.seed_dev
-```
+## 🛠️ Technology Stack
 
-## Useful commands
+The technology stack will be updated as the application is rebuilt.
 
-Run Adzuna ingestion manually (requires `INGESTION_TRIGGER_SECRET` to be set):
+## 🔄 Current Development Status
 
-```powershell
-curl -X POST http://127.0.0.1:8000/ingestion/adzuna/run -H "X-Ingestion-Secret: $env:INGESTION_TRIGGER_SECRET"
-```
+Panda is currently undergoing redevelopment. The existing application contains issues that need to be resolved, and the project will be rebuilt to improve its functionality, structure and overall user experience.
 
-Run the Celery worker:
+This repository will document the ongoing development process and the evolution of the platform.
 
-```powershell
-celery -A app.celery_app.celery_app worker --loglevel=info
-```
+## 🌱 Vision
 
-Run the Celery beat scheduler:
+Panda envisions a future where access to employment preparation and skills development is more personalised and accessible.
 
-```powershell
-celery -A app.celery_app.celery_app beat --loglevel=info
-```
+The goal is not simply to help people find jobs, but to help them understand their potential, develop relevant capabilities and confidently pursue opportunities.
 
-Re-tag already-ingested listings after a skill vocabulary change (dry run by default):
+---
 
-```powershell
-python -m scripts.retag_listing_skills --apply
-```
-
-## Notes
-
-- Authentication is email/password and Google Sign-In only — there is no phone number or SMS OTP anywhere in this codebase. Set `GOOGLE_OAUTH_CLIENT_IDS` (comma-separated) to enable `POST /auth/google`; it returns 503 while unset.
-- Set `ENVIRONMENT=production` to enable the startup safety check that refuses to boot with the default `JWT_SECRET`.
-- Files are uploaded to S3 when `S3_BUCKET` is configured; otherwise development downloads are proxied by the API. Storage URIs are never returned.
-- RevenueCat webhook verification expects `X-RevenueCat-Webhook-Signature` with HMAC signing enabled and `REVENUECAT_WEBHOOK_SECRET` set.
-- No LinkedIn scraping, custom AdMob SSV, PayFast/Yoco, ML ranking, or automated ATS form submission is implemented.
-
-## Deployment
-
-The whole stack -- API, Celery worker, Celery beat, and a one-shot migration step -- builds from the single `Dockerfile` and runs via `docker-compose.yml`:
-
-```powershell
-Copy-Item .env.example .env   # fill in real provider keys and a real JWT_SECRET for anything but local use
-docker compose up --build
-```
-
-`migrate` runs `alembic upgrade head` once and exits; `api`, `worker`, and `beat` all wait for it to succeed before starting, so nothing races to migrate the database concurrently. Each service reads `.env` for provider credentials but has its `DATABASE_URL`/`REDIS_URL` overridden to point at the `postgres`/`redis` service names rather than `localhost`, since `.env`'s defaults are for running the API from your host machine, not from inside a container.
-
-For an actual production deployment (a managed host, not just `docker compose`): build the same image, run `alembic upgrade head` as your release/migration step, run `api`/`worker`/`beat` as separate long-running processes from it, and set `ENVIRONMENT=production` plus a real `JWT_SECRET` -- the app refuses to start otherwise. `--proxy-headers --forwarded-allow-ips` on the API command matters if you're behind a reverse proxy or load balancer: without it, the rate limiter's per-IP keys would all resolve to the proxy's own address instead of the real client.
-
-CI (`.github/workflows/ci.yml`) runs the full test suite, including the PostgreSQL- and Redis-gated integration tests, against real service containers on every push and pull request.
+**Built with the vision of using technology to create pathways towards employment and economic opportunity.**
